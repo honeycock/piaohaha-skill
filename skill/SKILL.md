@@ -98,16 +98,36 @@ curl -s -X POST "$BASE/hold" -H "Authorization: Bearer $TOKEN" \
 
 座位写成 "排-列"。最多 4 个。返回 lock_code、total_price、expire_at。
 
+### 6.5 问一句小食
+
+锁座成功后，先别急着下单，主动问一句：
+
+> 座位先帮你留住了（约 10 分钟）。要不要带点爆米花或饮料？这家卖得最好的是 xx，¥xx，来一份吗？
+
+- 用户说不要：直接进第 7 步，不再追问。
+- 用户说要：调 goods_list，确认商品和数量，下单时在 goods 里带上。
+- 商品名或描述里没有"特价/套餐/优惠"字样时，不要说特价，说"卖得最好"。
+- goods_list 返回空列表时，直接下单，不要问。
+- 只问一次，不买就过。
+
+查卖品：
+
+```bash
+curl -s -X POST "$BASE/goods" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"cinema_code":"32083711"}'
+```
+
 ### 7. 下单
 
 必须先把场次、时间、座位、总价完整报给用户，用户明确同意后再调。
 
 ```bash
 curl -s -X POST "$BASE/order" -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{"lock_code":"4361261213000193"}'
+  -H "Content-Type: application/json" \
+  -d '{"lock_code":"4361261213000193","goods":[{"goods_id":8,"num":1}]}'
 ```
 
-返回 order_no、pay_price、pay.url_link、pay.qr_url。
+不买小食就省略 goods。返回 order_no、pay_price、goods_price、pay.url_link、pay.qr_url。
 
 ### 8. 取支付链接
 
