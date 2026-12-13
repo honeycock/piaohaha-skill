@@ -1,0 +1,141 @@
+---
+name: piaohaha-booking
+description: 响水影城（票哈哈）电影票查询与预订。当用户说想看电影、查场次、看有什么片、问票价、订座位、买票时使用。覆盖响水润生、陈家港蓝海、爱琴海巨幕、大地 4D 四家影院。
+---
+
+# 响水影城订票
+
+江苏响水四家影院的实时排片、座位与会员价。数据直接来自影院售票系统，不是网上搜的。
+
+## 认证
+
+令牌存在技能目录下的 token.txt，或环境变量 PIAOHAHA_TOKEN。下面的 SKILL_DIR 换成实际安装目录（默认 ~/.claude/skills/piaohaha）：
+
+```bash
+SKILL_DIR=~/.claude/skills/piaohaha
+TOKEN=$(cat "$SKILL_DIR/token.txt")
+BASE=https://xs1.qingjucloud.com/api/agent
+```
+
+所有请求带 `-H "Authorization: Bearer $TOKEN"`，POST，JSON。
+
+令牌失效（返回 4010）时，让用户去小程序「我的 → AI 订票助手」重新生成接入配置。
+
+## 标准流程
+
+按顺序调用，不要跳步，也不要用自己知道的信息填空。
+
+### 1. 查影院
+
+```bash
+curl -s -X POST "$BASE/cinemas" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"keyword":""}'
+```
+
+返回 id、code、name、address、lowest_price。后续用 code。
+
+### 2. 查在售影片
+
+```bash
+curl -s -X POST "$BASE/movies" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"cinema_code":"32086631"}'
+```
+
+返回片名、版本、时长、简介。后续用 film_code。
+
+### 3. 查有排期的日期
+
+```bash
+curl -s -X POST "$BASE/dates" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"cinema_code":"32086631","film_code":"001101990026"}'
+```
+
+返回日期数组。用户说"明天"时，先确认明天在里面。
+
+### 4. 查场次与价格
+
+```bash
+curl -s -X POST "$BASE/showtimes" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"cinema_code":"32086631","film_code":"001101990026","date":"2026-12-15"}'
+```
+
+返回 time、hall、lang、standard_price、member_price、price、feature_appno。
+
+汇报时用 `price`，并说明"会员价 / 标准价"。不要自己算价、不要加价。
+
+### 5. 查座位
+
+```bash
+curl -s -X POST "$BASE/seats" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"cinema_code":"32086631","feature_appno":"320866310Z400014"}'
+```
+
+返回 total、available、recommended（推荐连坐）、rows（每排座位，ok=1 可售）。
+
+给用户报推荐座位时用推荐里的 label，例如"7排9座、7排10座"。
+
+### 6. 锁座
+
+只占位，不扣款，约 10 分钟。
+
+```bash
+curl -s -X POST "$BASE/hold" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"feature_appno":"320866310Z400014","seats":["7-9","7-10"]}'
+```
+
+座位写成 "排-列"。最多 4 个。返回 lock_code、total_price、expire_at。
+
+### 7. 下单
+
+必须先把场次、时间、座位、总价完整报给用户，用户明确同意后再调。
+
+```bash
+curl -s -X POST "$BASE/order" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"lock_code":"4361261213000193"}'
+```
+
+返回 order_no、pay_price、pay.url_link、pay.qr_url。
+
+### 8. 取支付链接
+
+链接丢了或过期，重新取：
+
+```bash
+curl -s -X POST "$BASE/payLink" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"order_no":"37PX..."}'
+```
+
+### 9. 查订单与取票码
+
+```bash
+curl -s -X POST "$BASE/orderInfo" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"order_no":"37PX..."}'
+```
+
+返回 status_text、paid、ticket.print_no（取票码）。
+
+## 规则
+
+1. 价格一律以接口返回的 pay_price 为准，绝不自己估价。
+2. 支付只能在微信里由用户本人完成。不要声称"已支付"，不要代扣。
+3. 下单前必须让用户确认场次和座位，不要静默下单。
+4. 报场次要带：日期、时间、影厅、片名、价格。
+5. 锁座超时会自动释放，用户犹豫时提醒剩余时间。
+6. 退款、改签、转赠第一版不支持，让用户去小程序操作。
+
+## 常见错误
+
+| code | 含义 | 处理 |
+| --- | --- | --- |
+| 4010 | 令牌无效或已撤销 | 让用户重新生成接入配置 |
+| 4020 | 座位已被占用 | 重新查座位，换座 |
+| 4040 | 锁座/订单不存在 | 重新锁座 |
+| 4090 | 订单已支付 | 直接查取票码 |
+| 5000 | 服务异常 | 稍后重试 |
+
+## 可选：MCP
+
+支持 MCP 的客户端可以直接连 `https://xs1.qingjucloud.com/api/mcp`，请求头同上，工具名与本技能一一对应。用 MCP 就不需要这份技能。
