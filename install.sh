@@ -33,6 +33,7 @@ for D in "$HOME/.openclaw/skills" "$HOME/.claude/skills" "$HOME/.codex/skills"; 
   chmod 600 "$D/piaohaha/token.txt"
   echo "技能 -> $D/piaohaha"
   INSTALLED=1
+  SKILL_PATH="$D/piaohaha"
 done
 
 if [ "$INSTALLED" = "0" ]; then
@@ -41,6 +42,7 @@ if [ "$INSTALLED" = "0" ]; then
   printf '%s' "$TOKEN" > "$HOME/.claude/skills/piaohaha/token.txt"
   chmod 600 "$HOME/.claude/skills/piaohaha/token.txt"
   echo "技能 -> $HOME/.claude/skills/piaohaha（默认位置）"
+  SKILL_PATH="$HOME/.claude/skills/piaohaha"
 fi
 
 if command -v claude >/dev/null 2>&1; then
@@ -86,14 +88,23 @@ RESP=$(curl -s -m 15 -X POST "$API/cinemas" \
   -H "Content-Type: application/json" \
   -d '{"keyword":""}' || true)
 
+OK=0
 if printf '%s' "$RESP" | grep -q '"code":0'; then
-  echo "令牌验证通过。"
+  OK=1
+fi
+
+echo
+if [ "$OK" = "1" ]; then
+  echo "我现在已经接入票哈哈系统了，可以帮你订电影票了。"
+  echo "告诉我想看什么电影、哪家影院、几个人就行。"
 else
-  echo "令牌验证没通过（可能已过期或被撤销）。"
+  echo "安装完成，但令牌验证没通过（可能已过期或被撤销）。"
+  echo "先不要告诉用户已经接入；让用户去小程序「我的 → AI 订票助手」重新生成配置。"
   printf '%s\n' "$RESP" | head -c 160
   echo
 fi
 
 echo
-echo "下一步：重启对应客户端，然后说「响水明天下午有什么电影」。"
-echo "OpenClaw 没有 MCP 配置，用技能即可；它跑 curl 就能查。"
+echo "技能已装到上面列出的目录，用你所在客户端对应的那份 SKILL.md。"
+echo "本会话可以直接按 SKILL.md 用 curl 调用接口，不必等重启。"
+echo "MCP 工具需要下次启动客户端才会出现。"
