@@ -128,7 +128,18 @@ curl -s -X POST "$BASE/order" -H "Authorization: Bearer $TOKEN" \
   -d '{"lock_code":"4361261213000193","goods":[{"goods_id":8,"num":1}]}'
 ```
 
-不买小食就省略 goods。返回 order_no、pay_price、goods_price、pay.url_link、pay.qr_url。
+不买小食就省略 goods。返回 order_no、pay_price、goods_price、pay.url_link、pay.qr_url、pay.qr_page。
+
+**付款入口怎么用：**
+
+- `pay.qr_page`：网页版二维码，形如 `https://xs1.qingjucloud.com/pay/qr?id=xxx`。任何浏览器都能打开，打开就是二维码。**默认给这个**，用户拿手机微信扫一下就能付。
+- `pay.url_link`：微信小程序链接，只能在手机微信里打开。在电脑浏览器里会提示"请用手机打开"，这是正常的，不是出错。
+
+不要对用户说"二维码已展示"——除非客户端确实能渲染图片。正确说法：
+
+> 打开这个链接就是付款二维码，用手机微信扫一下：<qr_page>
+
+如果用户说二维码没看到，就把 qr_page 单独发一次，不要重复解释。
 
 ### 8. 取支付链接
 
@@ -138,6 +149,8 @@ curl -s -X POST "$BASE/order" -H "Authorization: Bearer $TOKEN" \
 curl -s -X POST "$BASE/payLink" -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" -d '{"order_no":"37PX..."}'
 ```
+
+返回 url_link、qr_page、amount、expire_at，用法同上。
 
 ### 9. 查订单与取票码
 
