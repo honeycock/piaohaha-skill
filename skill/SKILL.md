@@ -141,6 +141,14 @@ curl -s -X POST "$BASE/order" -H "Authorization: Bearer $TOKEN" \
 
 如果用户说二维码没看到，就把 qr_page 单独发一次，不要重复解释。
 
+发支付链接时写成 Markdown 链接，客户端才会渲染成可点的蓝色链接：
+
+```
+[点这里支付](https://wxmpurl.cn/xxx)
+```
+
+纯文本网址在部分客户端（如 WorkBuddy）不会自动变成可点链接。
+
 ### 8. 取支付链接
 
 链接丢了或过期，重新取：
